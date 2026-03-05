@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>オプロ 帳票DX テンプレート分析ツール</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3248;
+    --accent: #5b8dee;
+    --accent2: #7c5de8;
+    --text: #e2e8f0;
+    --text-muted: #7a8099;
+    --text-dim: #4a5168;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --purple: #c084fc;
+    --orange: #fb923c;
+    --cyan: #22d3ee;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  header .subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-left: auto;
+  }
+
+  .drop-zone {
+    margin: 32px auto;
+    max-width: 640px;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 48px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+  }
+
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(91, 141, 238, 0.05);
+  }
+
+  .drop-zone .icon { font-size: 48px; margin-bottom: 16px; }
+  .drop-zone h2 { font-size: 18px; margin-bottom: 8px; }
+  .drop-zone p { color: var(--text-muted); font-size: 14px; }
+
+  .btn {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 24px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: opacity 0.2s;
+  }
+
+  .btn:hover { opacity: 0.85; }
+
+  #file-input { display: none; }
+
+  #app { display: none; }
+
+  .top-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .file-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .reset-btn {
+    margin-left: auto;
+    padding: 6px 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+
+  .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .tabs {
+    display: flex;
+    gap: 2px;
+    padding: 0 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    padding: 12px 20px;
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--text-muted);
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    user-select: none;
+  }
+
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-content { display: none; padding: 24px; }
+  .tab-content.active { display: block; }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .card h3 {
+    font-size: 13px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 10px;
+    font-weight: 500;
+  }
+
+  .card .value {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .card .sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .section-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th {
+    background: var(--surface2);
+    padding: 10px 16px;
+    text-align: left;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  td {
+    padding: 10px 16px;
+    font-size: 13px;
+    border-top: 1px solid var(--border);
+  }
+
+  tr:hover td { background: rgba(91, 141, 238, 0.04); }
+
+  .type-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: monospace;
+  }
+
+  .type-text { background: rgba(91,141,238,0.15); color: #7ab3f0; }
+  .type-number { background: rgba(74,222,128,0.15); color: #4ade80; }
+  .type-date { background: rgba(251,191,36,0.15); color: #fbbf24; }
+  .type-image { background: rgba(192,132,252,0.15); color: #c084fc; }
+  .type-tableregion { background: rgba(251,146,60,0.15); color: #fb923c; }
+  .type-rect { background: rgba(34,211,238,0.15); color: #22d3ee; }
+  .type-line { background: rgba(248,113,113,0.15); color: #f87171; }
+  .type-literal { background: rgba(122,128,153,0.15); color: #9aa0b8; }
+  .type-dataset { background: rgba(74,222,128,0.15); color: #4ade80; }
+
+  .monospace { font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 12px; }
+
+  /* Preview */
+  #preview-container {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+  }
+
+  #preview-sidebar {
+    width: 240px;
+    flex-shrink: 0;
+  }
+
+  #preview-canvas-wrap {
+    flex: 1;
+    overflow: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    display: flex;
+    justify-content: center;
+  }
+
+  #layout-svg {
+    background: white;
+    border-radius: 4px;
+    box-shadow: 0 4px 32px rgba(0,0,0,0.5);
+    max-width: 100%;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .hover-info {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 12px;
+    font-size: 12px;
+    min-height: 80px;
+  }
+
+  .hover-info .hi-name { font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .hover-info .hi-row { color: var(--text-muted); margin: 2px 0; }
+  .hover-info .hi-val { color: var(--accent); }
+
+  /* Binding view */
+  .binding-flow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .binding-flow:first-child { border-top: none; }
+
+  .bf-ds {
+    background: rgba(74,222,128,0.1);
+    border: 1px solid rgba(74,222,128,0.3);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-family: monospace;
+    color: #4ade80;
+    white-space: nowrap;
+  }
+
+  .bf-arrow { color: var(--text-dim); font-size: 16px; }
+
+  .bf-col {
+    background: rgba(91,141,238,0.1);
+    border: 1px solid rgba(91,141,238,0.3);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-family: monospace;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .bf-obj {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* Tag cloud for summary */
+  .tag-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px;
+  }
+
+  .tag {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <rect x="2" y="2" width="20" height="20" rx="4" fill="url(#g1)"/>
+    <path d="M7 8h10M7 12h8M7 16h5" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+    <defs>
+      <linearGradient id="g1" x1="2" y1="2" x2="22" y2="22">
+        <stop stop-color="#5b8dee"/>
+        <stop offset="1" stop-color="#7c5de8"/>
+      </linearGradient>
+    </defs>
+  </svg>
+  <h1>オプロ 帳票DX テンプレート分析ツール</h1>
+  <span class="subtitle">.xar ファイル解析</span>
+</header>
+
+<div id="upload-view">
+  <div class="drop-zone" id="drop-zone">
+    <div class="icon">📋</div>
+    <h2>XAR ファイルをドロップ</h2>
+    <p>オプロ 帳票DX のテンプレートファイル (.xar) を解析します</p>
+    <button class="btn" onclick="document.getElementById('file-input').click()">ファイルを選択</button>
+    <input type="file" id="file-input" accept=".xar">
+  </div>
+</div>
+
+<div id="app">
+  <div class="top-bar">
+    <span class="file-badge" id="file-name-badge">📄 ファイル名</span>
+    <button class="reset-btn" onclick="reset()">← 別のファイルを開く</button>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('summary')">📊 サマリー</div>
+    <div class="tab" onclick="switchTab('datasets')">🗄️ データセット</div>
+    <div class="tab" onclick="switchTab('objects')">🔲 オブジェクト</div>
+    <div class="tab" onclick="switchTab('bindings')">🔗 データバインディング</div>
+    <div class="tab" onclick="switchTab('preview')">🖼️ レイアウトプレビュー</div>
+  </div>
+
+  <div id="tab-summary" class="tab-content active"></div>
+  <div id="tab-datasets" class="tab-content"></div>
+  <div id="tab-objects" class="tab-content"></div>
+  <div id="tab-bindings" class="tab-content"></div>
+  <div id="tab-preview" class="tab-content">
+    <div id="preview-container">
+      <div id="preview-sidebar">
+        <div class="section">
+          <div class="section-header">凡例</div>
+          <div style="padding:12px 16px">
+            <div class="legend-item"><div class="legend-dot" style="background:#7ab3f0;opacity:.7"></div>テキスト (oxa:text)</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#4ade80;opacity:.7"></div>テキスト (データバインド)</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#fb923c;opacity:.7"></div>テーブル領域</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#c084fc;opacity:.7"></div>画像</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#22d3ee;opacity:.7"></div>矩形</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#f87171;opacity:.7"></div>ライン</div>
+          </div>
+        </div>
+        <div class="hover-info" id="hover-info">
+          <div style="color:var(--text-dim);font-size:12px">オブジェクトにマウスを合わせると詳細が表示されます</div>
+        </div>
+      </div>
+      <div id="preview-canvas-wrap">
+        <svg id="layout-svg"></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let xarData = null;
+let currentFile = null;
+
+// ---- File input handling ----
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+});
+
+function reset() {
+  xarData = null;
+  currentFile = null;
+  document.getElementById('upload-view').style.display = 'block';
+  document.getElementById('app').style.display = 'none';
+  fileInput.value = '';
+}
+
+// ---- Parse XAR ----
+async function processFile(file) {
+  try {
+    const zip = await JSZip.loadAsync(file);
+    const entries = Object.keys(zip.files);
+    const xatEntry = entries.find(n => n.endsWith('.xat'));
+    if (!xatEntry) { alert('.xat ファイルが見つかりませんでした'); return; }
+    const json = await zip.files[xatEntry].async('string');
+    xarData = JSON.parse(json);
+    currentFile = file.name;
+    renderAll();
+  } catch(e) {
+    console.error(e);
+    alert('ファイルの読み込みに失敗しました: ' + e.message);
+  }
+}
+
+function renderAll() {
+  document.getElementById('upload-view').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('file-name-badge').textContent = '📄 ' + currentFile;
+
+  renderSummary();
+  renderDatasets();
+  renderObjects();
+  renderBindings();
+  renderPreview();
+}
+
+// ---- Utils ----
+function parseMm(str) {
+  if (!str) return 0;
+  return parseFloat(str.replace('mm', '')) || 0;
+}
+
+function implTypeShort(uri) {
+  return (uri || '').replace('oxa:', '');
+}
+
+function typeBadgeClass(t) {
+  const map = { text:'type-text', number:'type-number', date:'type-date',
+    image:'type-image', tableregion:'type-tableregion',
+    rect:'type-rect', line:'type-line', literal:'type-literal', dataset:'type-dataset' };
+  return map[t] || 'type-text';
+}
+
+function colTypeBadge(type) {
+  return `<span class="type-badge ${typeBadgeClass(type)}">${type}</span>`;
+}
+
+function getObjColor(obj) {
+  const uri = obj.impl_uri || '';
+  if (uri === 'oxa:tableregion') return '#fb923c';
+  if (uri === 'oxa:image') return '#c084fc';
+  if (uri === 'oxa:rect') return '#22d3ee';
+  if (uri === 'oxa:line') return '#f87171';
+  if (uri === 'oxa:text') {
+    const src = obj.impl?.data?.source;
+    return src === 'dataset' ? '#4ade80' : '#7ab3f0';
+  }
+  return '#aaa';
+}
+
+// ---- Summary ----
+function renderSummary() {
+  const d = xarData;
+  const layout = d.layouts?.[0];
+  const objects = d.objects || [];
+  const datasets = d.datasets || [];
+
+  const typeCounts = {};
+  objects.forEach(o => {
+    const t = implTypeShort(o.impl_uri);
+    typeCounts[t] = (typeCounts[t] || 0) + 1;
+  });
+
+  const boundObjs = objects.filter(o => o.impl?.data?.source === 'dataset');
+  const totalCols = datasets.reduce((s, ds) => s + (ds.input?.columns?.length || 0), 0);
+
+  const lsize = layout?.size || {};
+
+  const html = `
+    <div class="grid-4">
+      <div class="card">
+        <h3>データセット</h3>
+        <div class="value">${datasets.length}</div>
+        <div class="sub">${totalCols} カラム合計</div>
+      </div>
+      <div class="card">
+        <h3>オブジェクト総数</h3>
+        <div class="value">${objects.length}</div>
+        <div class="sub">帳票上のUI要素</div>
+      </div>
+      <div class="card">
+        <h3>データバインド</h3>
+        <div class="value">${boundObjs.length}</div>
+        <div class="sub">動的テキスト要素</div>
+      </div>
+      <div class="card">
+        <h3>ページサイズ</h3>
+        <div class="value" style="font-size:20px">${(lsize.type||'').toUpperCase()}</div>
+        <div class="sub">${lsize.width} × ${lsize.height} (${lsize.orientation})</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="section">
+        <div class="section-header">📦 オブジェクト種別内訳</div>
+        <div class="tag-cloud">
+          ${Object.entries(typeCounts).map(([t,c]) =>
+            `<span class="tag type-badge ${typeBadgeClass(t)}">${t} <strong>${c}</strong></span>`
+          ).join('')}
+        </div>
+        <table>
+          <thead><tr><th>種別</th><th>件数</th><th>割合</th></tr></thead>
+          <tbody>
+            ${Object.entries(typeCounts).sort((a,b)=>b[1]-a[1]).map(([t,c]) => `
+              <tr>
+                <td><span class="type-badge ${typeBadgeClass(t)}">${t}</span></td>
+                <td>${c}</td>
+                <td>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <div style="flex:1;height:4px;background:var(--surface2);border-radius:2px">
+                      <div style="width:${Math.round(c/objects.length*100)}%;height:100%;background:var(--accent);border-radius:2px"></div>
+                    </div>
+                    <span style="color:var(--text-muted);font-size:11px;width:32px">${Math.round(c/objects.length*100)}%</span>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section">
+        <div class="section-header">🗄️ データセット概要</div>
+        <table>
+          <thead><tr><th>名前</th><th>ID</th><th>カラム数</th><th>形式</th></tr></thead>
+          <tbody>
+            ${datasets.map(ds => `
+              <tr>
+                <td><strong>${ds.name}</strong></td>
+                <td class="monospace" style="color:var(--text-muted);font-size:11px">${ds.id.slice(0,8)}…</td>
+                <td>${ds.input?.columns?.length || 0}</td>
+                <td>${ds.input?.split_type || '-'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <div class="section-header" style="border-top:1px solid var(--border);margin-top:0">📐 レイアウト情報</div>
+        <table>
+          <tbody>
+            <tr><td style="color:var(--text-muted)">バージョン</td><td>${d.version || '-'}</td></tr>
+            <tr><td style="color:var(--text-muted)">レイアウト名</td><td>${layout?.name || '-'}</td></tr>
+            <tr><td style="color:var(--text-muted)">用紙サイズ</td><td>${lsize.type?.toUpperCase()} / ${lsize.orientation}</td></tr>
+            <tr><td style="color:var(--text-muted)">寸法</td><td>${lsize.width} × ${lsize.height}</td></tr>
+            <tr><td style="color:var(--text-muted)">レイヤー数</td><td>${layout?.layers?.length || 0}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  document.getElementById('tab-summary').innerHTML = html;
+}
+
+// ---- Datasets ----
+function renderDatasets() {
+  const datasets = xarData.datasets || [];
+  let html = '';
+
+  datasets.forEach(ds => {
+    const cols = ds.input?.columns || [];
+    const outFields = ds.output?.fields || [];
+    html += `
+      <div class="section" style="margin-bottom:20px">
+        <div class="section-header">
+          🗄️ ${ds.name}
+          <span style="font-size:11px;color:var(--text-muted);font-weight:400;margin-left:8px">ID: ${ds.id}</span>
+          <span class="badge" style="margin-left:auto;background:rgba(91,141,238,0.15);color:var(--accent)">${cols.length} カラム</span>
+        </div>
+        <div class="grid-2" style="padding:16px;gap:16px">
+          <div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;font-weight:600">入力定義</div>
+            <table>
+              <thead><tr><th>#</th><th>カラム名</th><th>型</th><th>区切り</th></tr></thead>
+              <tbody>
+                ${cols.map((c,i) => `
+                  <tr>
+                    <td style="color:var(--text-dim)">${i}</td>
+                    <td><strong>${c.name}</strong></td>
+                    <td>${colTypeBadge(c.type)}</td>
+                    <td class="monospace" style="color:var(--text-muted)">${c.format || '-'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;font-weight:600">出力フィールド</div>
+            <table>
+              <thead><tr><th>#</th><th>フィールド名</th><th>型</th><th>表示</th></tr></thead>
+              <tbody>
+                ${outFields.map((f,i) => `
+                  <tr>
+                    <td style="color:var(--text-dim)">${f.index}</td>
+                    <td><strong>${f.name}</strong></td>
+                    <td>${colTypeBadge(f.type)}</td>
+                    <td>${f.show ? '✅' : '❌'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div style="padding:0 16px 16px;font-size:12px;color:var(--text-muted)">
+          エンコード: <strong style="color:var(--text)">${ds.input_source?.encoding || '-'}</strong>
+          &nbsp;|&nbsp; ソース種別: <strong style="color:var(--text)">${ds.input_source?.source_type || '-'}</strong>
+          &nbsp;|&nbsp; 区切り文字: <strong style="color:var(--text)">"${ds.input?.separator?.separator || ''}"</strong>
+        </div>
+      </div>
+    `;
+  });
+
+  document.getElementById('tab-datasets').innerHTML = html;
+}
+
+// ---- Objects ----
+function renderObjects() {
+  const objects = xarData.objects || [];
+
+  // Group by type
+  const grouped = {};
+  objects.forEach(o => {
+    const t = implTypeShort(o.impl_uri);
+    if (!grouped[t]) grouped[t] = [];
+    grouped[t].push(o);
+  });
+
+  let html = '';
+
+  const typeOrder = ['tableregion','text','image','rect','line'];
+  const typeLabel = {
+    tableregion: 'テーブル領域', text: 'テキスト', image: '画像',
+    rect: '矩形', line: 'ライン'
+  };
+
+  typeOrder.forEach(t => {
+    if (!grouped[t]) return;
+    const objs = grouped[t];
+    html += `
+      <div class="section" style="margin-bottom:20px">
+        <div class="section-header">
+          <span class="type-badge ${typeBadgeClass(t)}">${t}</span>
+          ${typeLabel[t] || t}
+          <span class="badge" style="margin-left:auto;background:rgba(91,141,238,0.15);color:var(--accent)">${objs.length} 件</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>名前</th>
+              <th>表示</th>
+              <th>位置 (X, Y)</th>
+              <th>サイズ (W × H)</th>
+              ${t==='text' ? '<th>データソース</th><th>値/バインド</th>' : ''}
+              ${t==='image' ? '<th>データソース</th><th>値</th>' : ''}
+            </tr>
+          </thead>
+          <tbody>
+            ${objs.map(o => {
+              const r = o.rect || {};
+              const impl = o.impl || {};
+              const dat = impl.data || {};
+              let extraCols = '';
+              if (t === 'text' || t === 'image') {
+                const srcBadge = dat.source === 'dataset'
+                  ? `<span class="type-badge type-dataset">dataset</span>`
+                  : `<span class="type-badge type-literal">literal</span>`;
+                const valStr = dat.source === 'dataset'
+                  ? `<span class="monospace" style="color:#4ade80">${dat.value || ''}</span>`
+                  : `<span style="color:var(--text-muted)">${(dat.value||'').slice(0,30)}${(dat.value||'').length>30?'…':''}</span>`;
+                extraCols = `<td>${srcBadge}</td><td>${valStr}</td>`;
+              }
+              return `
+                <tr>
+                  <td><strong>${o.name}</strong></td>
+                  <td>${o.show ? '✅' : '❌'}</td>
+                  <td class="monospace" style="color:var(--text-muted)">${parseMm(r.x).toFixed(1)}, ${parseMm(r.y).toFixed(1)} mm</td>
+                  <td class="monospace" style="color:var(--text-muted)">${parseMm(r.width).toFixed(1)} × ${parseMm(r.height).toFixed(1)} mm</td>
+                  ${extraCols}
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  });
+
+  document.getElementById('tab-objects').innerHTML = html;
+}
+
+// ---- Bindings ----
+function renderBindings() {
+  const objects = xarData.objects || [];
+  const datasets = xarData.datasets || [];
+
+  // Build dataset column map
+  const dsColMap = {};
+  datasets.forEach(ds => {
+    dsColMap[ds.name] = ds.input?.columns?.map(c=>c.name) || [];
+  });
+
+  const boundObjs = objects.filter(o => o.impl?.data?.source === 'dataset');
+
+  // Group by dataset
+  const byDs = {};
+  boundObjs.forEach(o => {
+    const val = o.impl.data.value || '';
+    // Parse "Dataset1"."ColumnName"
+    const m = val.match(/"([^"]+)"\."([^"]+)"/);
+    if (m) {
+      const dsName = m[1], colName = m[2];
+      if (!byDs[dsName]) byDs[dsName] = [];
+      byDs[dsName].push({ obj: o, col: colName });
+    }
+  });
+
+  let html = `
+    <div style="margin-bottom:16px;color:var(--text-muted);font-size:13px">
+      データセット → カラム → オブジェクト の関係を示します。
+      <strong style="color:var(--accent)">${boundObjs.length} 件</strong>のオブジェクトがデータにバインドされています。
+    </div>
+  `;
+
+  Object.entries(byDs).forEach(([dsName, items]) => {
+    html += `
+      <div class="section" style="margin-bottom:20px">
+        <div class="section-header">
+          🗄️ ${dsName}
+          <span class="badge" style="margin-left:auto;background:rgba(74,222,128,0.15);color:#4ade80">${items.length} バインド</span>
+        </div>
+        <table>
+          <thead><tr><th>データセット</th><th></th><th>カラム</th><th></th><th>オブジェクト名</th><th>種別</th><th>位置</th></tr></thead>
+          <tbody>
+            ${items.map(({obj, col}) => {
+              const r = obj.rect || {};
+              return `
+                <tr>
+                  <td><span class="type-badge type-dataset">${dsName}</span></td>
+                  <td style="color:var(--text-dim)">→</td>
+                  <td class="monospace" style="color:var(--accent)">${col}</td>
+                  <td style="color:var(--text-dim)">→</td>
+                  <td><strong>${obj.name}</strong></td>
+                  <td><span class="type-badge ${typeBadgeClass(implTypeShort(obj.impl_uri))}">${implTypeShort(obj.impl_uri)}</span></td>
+                  <td class="monospace" style="color:var(--text-muted);font-size:11px">
+                    ${parseMm(r.x).toFixed(1)}, ${parseMm(r.y).toFixed(1)} mm
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  });
+
+  // Check unmapped columns
+  const boundCols = {};
+  boundObjs.forEach(o => {
+    const val = o.impl.data.value || '';
+    const m = val.match(/"([^"]+)"\."([^"]+)"/);
+    if (m) {
+      if (!boundCols[m[1]]) boundCols[m[1]] = new Set();
+      boundCols[m[1]].add(m[2]);
+    }
+  });
+
+  let hasUnbound = false;
+  let unboundHtml = '';
+  datasets.forEach(ds => {
+    const allCols = ds.input?.columns?.map(c=>c.name) || [];
+    const usedCols = boundCols[ds.name] || new Set();
+    const unbound = allCols.filter(c => !usedCols.has(c));
+    if (unbound.length > 0) {
+      hasUnbound = true;
+      unboundHtml += `<div style="margin-bottom:8px"><strong style="color:var(--text)">${ds.name}</strong>:
+        ${unbound.map(c => `<span class="type-badge" style="background:rgba(248,113,113,0.15);color:#f87171;margin:2px">${c}</span>`).join('')}
+      </div>`;
+    }
+  });
+
+  if (hasUnbound) {
+    html += `
+      <div class="section">
+        <div class="section-header" style="color:#f87171">⚠️ バインドされていないカラム</div>
+        <div style="padding:16px">${unboundHtml}</div>
+      </div>
+    `;
+  }
+
+  document.getElementById('tab-bindings').innerHTML = html;
+}
+
+// ---- Preview ----
+function renderPreview() {
+  const layout = xarData.layouts?.[0];
+  const objects = xarData.objects || [];
+  const lsize = layout?.size || { width:'210mm', height:'297mm' };
+
+  const pageW = parseMm(lsize.width);   // mm
+  const pageH = parseMm(lsize.height);  // mm
+
+  // Scale factor: mm → SVG units (1mm = 3.7795px at 96dpi, but let's use a fixed scale)
+  const scale = 2.8; // px per mm at reduced size
+  const svgW = pageW * scale;
+  const svgH = pageH * scale;
+
+  const svg = document.getElementById('layout-svg');
+  svg.setAttribute('width', svgW);
+  svg.setAttribute('height', svgH);
+  svg.setAttribute('viewBox', `0 0 ${svgW} ${svgH}`);
+
+  // Clear existing
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  // Page background
+  const bg = document.createElementNS('http://www.w3.org/2000/svg','rect');
+  bg.setAttribute('width', svgW); bg.setAttribute('height', svgH);
+  bg.setAttribute('fill','white');
+  svg.appendChild(bg);
+
+  // Draw objects (sorted: tableregion first, then others on top)
+  const sorted = [...objects].sort((a,b) => {
+    const order = {tableregion:0, rect:1, line:2, image:3, text:4};
+    const ta = implTypeShort(a.impl_uri), tb = implTypeShort(b.impl_uri);
+    return (order[ta]||5) - (order[tb]||5);
+  });
+
+  sorted.forEach(obj => {
+    if (!obj.show) return;
+    const r = obj.rect || {};
+    const x = parseMm(r.x) * scale;
+    const y = parseMm(r.y) * scale;
+    const w = parseMm(r.width) * scale;
+    const h = parseMm(r.height) * scale;
+    const color = getObjColor(obj);
+    const t = implTypeShort(obj.impl_uri);
+
+    if (t === 'line') {
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1', x); line.setAttribute('y1', y);
+      line.setAttribute('x2', x + w); line.setAttribute('y2', y + h);
+      line.setAttribute('stroke', color); line.setAttribute('stroke-width', '1');
+      svg.appendChild(line);
+      return;
+    }
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.style.cursor = 'pointer';
+
+    const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    rect.setAttribute('x', x); rect.setAttribute('y', y);
+    rect.setAttribute('width', Math.max(w,1)); rect.setAttribute('height', Math.max(h,1));
+    rect.setAttribute('fill', color);
+    rect.setAttribute('fill-opacity', t === 'tableregion' ? '0.12' : '0.22');
+    rect.setAttribute('stroke', color);
+    rect.setAttribute('stroke-opacity', '0.6');
+    rect.setAttribute('stroke-width', t === 'tableregion' ? '1.5' : '0.8');
+    rect.setAttribute('rx', '1');
+
+    g.appendChild(rect);
+
+    // Label text (only if big enough)
+    if (w > 12 && h > 6) {
+      const label = document.createElementNS('http://www.w3.org/2000/svg','text');
+      label.setAttribute('x', x + 2);
+      label.setAttribute('y', y + Math.min(h - 2, 10));
+      label.setAttribute('fill', color);
+      label.setAttribute('font-size', Math.min(7, h * 0.5));
+      label.setAttribute('font-family', 'monospace');
+      label.setAttribute('clip-path', `url(#clip-${obj.id})`);
+
+      const impl = obj.impl || {};
+      const dat = impl.data || {};
+      let labelText = '';
+      if (dat.source === 'dataset') {
+        const m = (dat.value||'').match(/"[^"]+"\."([^"]+)"/);
+        labelText = m ? m[1] : dat.value;
+      } else if (dat.source === 'literal' && dat.value) {
+        labelText = dat.value.slice(0, 20);
+      } else {
+        labelText = obj.name;
+      }
+      label.textContent = labelText;
+
+      // clipPath
+      const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+      const cp = document.createElementNS('http://www.w3.org/2000/svg','clipPath');
+      cp.setAttribute('id', `clip-${obj.id}`);
+      const cpr = document.createElementNS('http://www.w3.org/2000/svg','rect');
+      cpr.setAttribute('x',x); cpr.setAttribute('y',y);
+      cpr.setAttribute('width',w); cpr.setAttribute('height',h);
+      cp.appendChild(cpr);
+      defs.appendChild(cp);
+      svg.insertBefore(defs, svg.firstChild);
+
+      g.appendChild(label);
+    }
+
+    // Hover interaction
+    g.addEventListener('mouseenter', () => showHoverInfo(obj));
+    g.addEventListener('mouseleave', clearHoverInfo);
+
+    svg.appendChild(g);
+  });
+}
+
+function showHoverInfo(obj) {
+  const r = obj.rect || {};
+  const impl = obj.impl || {};
+  const dat = impl.data || {};
+  const t = implTypeShort(obj.impl_uri);
+  const color = getObjColor(obj);
+
+  let dataInfo = '';
+  if (dat.source === 'dataset') {
+    dataInfo = `<div class="hi-row">バインド: <span class="hi-val">${dat.value}</span></div>`;
+  } else if (dat.source === 'literal' && dat.value) {
+    dataInfo = `<div class="hi-row">テキスト: <span style="color:var(--text-muted)">"${dat.value.slice(0,40)}"</span></div>`;
+  }
+
+  document.getElementById('hover-info').innerHTML = `
+    <div class="hi-name" style="color:${color}">${obj.name}</div>
+    <div class="hi-row">種別: <span class="hi-val">${t}</span></div>
+    <div class="hi-row">位置: <span class="hi-val">${parseMm(r.x).toFixed(1)}, ${parseMm(r.y).toFixed(1)} mm</span></div>
+    <div class="hi-row">サイズ: <span class="hi-val">${parseMm(r.width).toFixed(1)} × ${parseMm(r.height).toFixed(1)} mm</span></div>
+    ${dataInfo}
+  `;
+}
+
+function clearHoverInfo() {
+  document.getElementById('hover-info').innerHTML =
+    `<div style="color:var(--text-dim);font-size:12px">オブジェクトにマウスを合わせると詳細が表示されます</div>`;
+}
+
+// ---- Tabs ----
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((el, i) => {
+    const tabs = ['summary','datasets','objects','bindings','preview'];
+    el.classList.toggle('active', tabs[i] === name);
+  });
+  document.querySelectorAll('.tab-content').forEach(el => {
+    el.classList.toggle('active', el.id === 'tab-' + name);
+  });
+}
+</script>
+</body>
+</html>
